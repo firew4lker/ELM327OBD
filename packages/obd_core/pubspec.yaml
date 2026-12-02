@@ -1,0 +1,13 @@
+name: obd_core
+description: ELM327 adapter driver, transports, OBD-II logic and an ELM327 emulator. Pure Dart, no Flutter.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.5.0
+
+executables:
+  elm327_emulator: elm327_emulator
+
+dev_dependencies:
+  test: ^1.25.0

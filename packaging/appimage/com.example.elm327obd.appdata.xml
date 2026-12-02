@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.example.elm327obd</id>
+  <name>ELM327 OBD</name>
+  <summary>OBD-II diagnostics for ELM327 adapters</summary>
+  <developer id="com.example">
+    <name>ELM327 OBD contributors</name>
+  </developer>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary</project_license>
+  <description>
+    <p>Reads and clears trouble codes, shows readiness monitors and vehicle
+    information, and charts live data from ELM327 OBD-II adapters over
+    Wi-Fi, USB, Bluetooth and Bluetooth LE.</p>
+    <p>Up to twelve charts or gauges, calculated values, recording and replay
+    of drives, and printable diagnostic reports.</p>
+  </description>
+  <launchable type="desktop-id">elm327obd.desktop</launchable>
+  <categories>
+    <category>Utility</category>
+  </categories>
+  <releases>
+    <release version="@VERSION@" date="@DATE@"/>
+  </releases>
+  <content_rating type="oars-1.1"/>
+</component>

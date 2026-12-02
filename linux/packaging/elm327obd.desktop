@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=ELM327 OBD
+GenericName=OBD-II diagnostics
+Comment=Read and clear trouble codes, readiness and live data from ELM327 adapters
+Exec=@EXEC@
+Icon=elm327obd
+Terminal=false
+Categories=Utility;
+Keywords=OBD;OBD2;ELM327;car;diagnostics;DTC;
+StartupWMClass=elm327obd

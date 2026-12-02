@@ -1,0 +1,9 @@
+post_install() {
+  echo ">> ELM327 OBD: start it from the app menu or run 'elm327obd'."
+  echo ">> USB and paired Bluetooth (rfcomm) adapters need serial-port access:"
+  echo ">>   sudo usermod -aG uucp \$USER   (then log out and in again)"
+}
+
+post_upgrade() {
+  :
+}
