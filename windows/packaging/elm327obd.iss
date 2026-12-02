@@ -1,6 +1,6 @@
 ; Inno Setup script for the ELM327 OBD Windows installer.
 ; Built by tool\windows\build_windows.ps1, which passes:
-;   /DAppVersion=0.8.0  /DSourceDir=<Release folder>  /DOutputDir=<dist>  /DIconFile=<app_icon.ico>
+;   /DAppVersion=0.9.0  /DSourceDir=<Release folder>  /DOutputDir=<dist>  /DIconFile=<app_icon.ico>
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"

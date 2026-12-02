@@ -172,12 +172,14 @@ class SettingsPage extends StatelessWidget {
                             'do not operate the app while driving.',
                             style: TextStyle(color: outline),
                           ),
+                          Text('License: GNU GPL v3.0 or later', style: TextStyle(color: outline)),
                           const SizedBox(height: 8),
                           OutlinedButton.icon(
                             onPressed: () => showLicensePage(
                               context: context,
                               applicationName: appName,
                               applicationVersion: appVersion,
+                              applicationLegalese: appLicenseNotice,
                             ),
                             icon: const Icon(Icons.gavel_outlined),
                             label: const Text('Open-source licenses'),

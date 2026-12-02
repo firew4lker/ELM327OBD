@@ -7,7 +7,7 @@
     <name>ELM327 OBD contributors</name>
   </developer>
   <metadata_license>CC0-1.0</metadata_license>
-  <project_license>LicenseRef-proprietary</project_license>
+  <project_license>GPL-3.0-or-later</project_license>
   <description>
     <p>Reads and clears trouble codes, shows readiness monitors and vehicle
     information, and charts live data from ELM327 OBD-II adapters over

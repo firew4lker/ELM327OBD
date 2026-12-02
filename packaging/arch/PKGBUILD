@@ -8,7 +8,7 @@ pkgver=@VERSION@
 pkgrel=1
 pkgdesc="OBD-II diagnostics for ELM327 adapters: trouble codes, readiness, live data charts and gauges"
 arch=('x86_64')
-license=('LicenseRef-custom')
+license=('GPL-3.0-or-later')
 depends=('gtk3' 'glib2' 'libepoxy' 'fontconfig' 'hicolor-icon-theme')
 optdepends=(
   'bluez: Bluetooth LE and Bluetooth Classic adapters'
@@ -29,6 +29,7 @@ package() {
   install -d "$pkgdir/usr/bin"
   ln -s "/opt/$pkgname/elm327obd" "$pkgdir/usr/bin/elm327obd"
 
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm644 elm327obd.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/elm327obd.png"
   sed 's|@EXEC@|elm327obd|' elm327obd.desktop > elm327obd.desktop.out
   install -Dm644 elm327obd.desktop.out "$pkgdir/usr/share/applications/elm327obd.desktop"

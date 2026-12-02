@@ -17,7 +17,7 @@ if [[ " ${TARGETS[*]} " == *" linux "* ]]; then
   STAGE=$(mktemp -d)/elm327obd-$VERSION
   mkdir -p "$STAGE"
   cp -r build/linux/x64/release/bundle "$STAGE/bundle"
-  cp linux/packaging/elm327obd.desktop linux/packaging/elm327obd.png linux/packaging/install.sh "$STAGE/"
+  cp linux/packaging/elm327obd.desktop linux/packaging/elm327obd.png linux/packaging/install.sh LICENSE "$STAGE/"
   chmod +x "$STAGE/install.sh"
   tar -C "$(dirname "$STAGE")" -czf "dist/elm327obd-$VERSION-linux-x64.tar.gz" "$(basename "$STAGE")"
   echo "dist/elm327obd-$VERSION-linux-x64.tar.gz"
@@ -55,6 +55,7 @@ if [[ " ${TARGETS[*]} " == *" appimage "* ]]; then
   rm -rf "$APPDIR" && mkdir -p "$APPDIR/usr/lib/elm327obd" "$APPDIR/usr/share/applications" \
     "$APPDIR/usr/share/icons/hicolor/256x256/apps" "$APPDIR/usr/share/metainfo"
   cp -a build/linux/x64/release/bundle/. "$APPDIR/usr/lib/elm327obd/"
+  install -Dm644 LICENSE "$APPDIR/usr/share/licenses/elm327obd/LICENSE"
   install -m755 packaging/appimage/AppRun "$APPDIR/AppRun"
   sed 's|@EXEC@|elm327obd|' linux/packaging/elm327obd.desktop > "$APPDIR/elm327obd.desktop"
   cp "$APPDIR/elm327obd.desktop" "$APPDIR/usr/share/applications/"

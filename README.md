@@ -89,4 +89,6 @@ Version 0.8.0. Tested with the built-in demo car, a TCP emulator, the Android em
 
 ## License
 
-No license has been chosen yet, so by default all rights are reserved. Third-party components keep their own licenses (Settings → Open-source licenses in the app, and `third_party/`).
+ELM327 OBD is free software, licensed under the [GNU General Public License v3.0 or later](LICENSE). You may use, study, share and modify it; if you distribute it or a modified version, you must do so under the same license, with the source code.
+
+Third-party components keep their own licenses (Settings → Open-source licenses in the app, and `third_party/`).

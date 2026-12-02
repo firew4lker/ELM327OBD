@@ -87,6 +87,7 @@ jobs:
         run: |
           $v = (Select-String -Path pubspec.yaml -Pattern '^version: ([^+]+)').Matches[0].Groups[1].Value
           New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item LICENSE build\windows\x64\runner\Release\LICENSE.txt
           Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath "dist\elm327obd-$v-windows-x64.zip"
       - name: Installer (Inno Setup)
         shell: pwsh
@@ -122,6 +123,7 @@ jobs:
         run: |
           v=$(sed -n 's/^version: \([^+]*\).*/\1/p' pubspec.yaml)
           mkdir -p dist
+          cp LICENSE build/macos/Build/Products/Release/elm327obd.app/Contents/Resources/LICENSE
           ditto -c -k --keepParent build/macos/Build/Products/Release/elm327obd.app "dist/elm327obd-$v-macos.zip"
       - uses: actions/upload-artifact@v4
         with:

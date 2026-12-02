@@ -37,6 +37,7 @@ Step 'Build (release)'
 flutter build windows --release
 if ($LASTEXITCODE -ne 0) { throw 'flutter build windows failed' }
 $release = Join-Path $Work 'build\windows\x64\runner\Release'
+Copy-Item (Join-Path $Work 'LICENSE') (Join-Path $release 'LICENSE.txt')
 
 $dist = Join-Path $Source 'dist'
 New-Item -ItemType Directory -Force $dist | Out-Null
