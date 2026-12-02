@@ -19,6 +19,8 @@ dependencies:
   path_provider: ^2.1.6
   share_plus: ^13.3.1
   wakelock_plus: ^1.8.2
+  ffi: ^2.2.0
+  bluez: ^0.9.0
 dependency_overrides:
   # Android build of the published package is broken (jcenter); this copy
   # drops Android, where usb_serial is used instead. See third_party/.

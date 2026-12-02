@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:obd_core/obd_core.dart';
 
 import 'platform/ble_transport.dart';
+import 'platform/classic_bluetooth.dart';
 import 'app_info.dart';
 import 'state/app_settings.dart';
 import 'state/calculated_controller.dart';
@@ -44,6 +45,8 @@ Future<void> main() async {
   //   ELM_MAXIMIZE=n     show dashboard chart n (1-12) full screen
   //   ELM_THEME=light|dark|system  theme for this session (not saved)
   //   ELM_BLE_SCAN=1     scan for Bluetooth LE devices, print them, exit
+  //   ELM_BT_CLASSIC_SCAN=1  list paired + nearby Classic devices, exit
+  //                      (with ELM_BT_CONNECT=AA:BB:..: also try to connect)
   //   ELM_DATA_DIR=dir   keep recordings and reports in dir instead
   //   ELM_REPLAY=file    replay this recording at start-up
   //   ELM_LAYOUT=name    select this dashboard layout
@@ -51,6 +54,34 @@ Future<void> main() async {
   if (kDebugMode) {
     final env = Platform.environment;
     startPage = env['ELM_START_PAGE'];
+    if (env['ELM_BT_CLASSIC_SCAN'] == '1') {
+      try {
+        for (final d in await ClassicBluetooth.paired()) {
+          stdout.writeln('PAIRED ${d.address}  ${d.name}');
+        }
+        final found = await ClassicBluetooth.discover().last;
+        for (final d in found) {
+          stdout.writeln('FOUND  ${d.address}  ${d.rssi ?? '?'} dBm  ${d.name}${d.paired ? '  (paired)' : ''}'
+              '${d.likelyObd ? '  <- OBD?' : ''}');
+        }
+        final target = env['ELM_BT_CONNECT'];
+        if (target != null) {
+          stdout.writeln('Connecting to $target ...');
+          final sw = Stopwatch()..start();
+          try {
+            final t = ClassicBluetooth.transport(address: target);
+            await t.open();
+            stdout.writeln('CONNECTED after ${sw.elapsedMilliseconds} ms');
+            await t.close();
+          } catch (e) {
+            stdout.writeln('CONNECT FAILED after ${sw.elapsedMilliseconds} ms: $e');
+          }
+        }
+      } catch (e) {
+        stdout.writeln('Classic scan failed: $e');
+      }
+      exit(0);
+    }
     if (env['ELM_BLE_SCAN'] == '1') {
       try {
         final found = await BleTransport.scan().last;

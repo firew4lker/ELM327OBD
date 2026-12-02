@@ -6,7 +6,10 @@ import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothSocket
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -34,6 +37,9 @@ import java.util.concurrent.Executors
  *   disconnect() -> null
  * Event channel "elm327obd/bt_classic/data": incoming byte arrays; the stream
  * ends (endOfStream) when the link drops.
+ * Event channel "elm327obd/bt_classic/discovery": listening starts a search;
+ * each found device is {address, name, paired, rssi}; ends when the search does.
+ * Method cancelDiscovery() stops it.
  */
 class MainActivity : FlutterActivity() {
     private val spp: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
@@ -42,6 +48,8 @@ class MainActivity : FlutterActivity() {
 
     @Volatile private var socket: BluetoothSocket? = null
     private var sink: EventChannel.EventSink? = null
+    private var discoverySink: EventChannel.EventSink? = null
+    private var discoveryReceiver: BroadcastReceiver? = null
     private var pendingPermission: MethodChannel.Result? = null
 
     private val adapter: BluetoothAdapter?
@@ -67,6 +75,11 @@ class MainActivity : FlutterActivity() {
             }
         }
 
+        EventChannel(messenger, "elm327obd/bt_classic/discovery").setStreamHandler(object : EventChannel.StreamHandler {
+            override fun onListen(arguments: Any?, events: EventChannel.EventSink?) { startDiscovery(events) }
+            override fun onCancel(arguments: Any?) { stopDiscovery() }
+        })
+
         MethodChannel(messenger, "elm327obd/bt_classic").setMethodCallHandler { call, result ->
             when (call.method) {
                 "permissions" -> requestPermission(result)
@@ -74,6 +87,7 @@ class MainActivity : FlutterActivity() {
                 "connect" -> connect(call.argument<String>("address")!!, result)
                 "write" -> write(call.argument<ByteArray>("data")!!, result)
                 "disconnect" -> { closeSocket(); result.success(null) }
+                "cancelDiscovery" -> { stopDiscovery(); result.success(null) }
                 else -> result.notImplemented()
             }
         }
@@ -93,15 +107,25 @@ class MainActivity : FlutterActivity() {
         return false
     }
 
+    /** Connect + scan on Android 12+; location on 11 and older (discovery needs it there). */
+    private val neededPermissions: Array<String>
+        get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+            arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
+        else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+
+    private fun granted(p: String) =
+        ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
+
+    /** Enough to list paired devices and connect. */
     private fun hasPermission(): Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
-            ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) ==
-            PackageManager.PERMISSION_GRANTED
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.S || granted(Manifest.permission.BLUETOOTH_CONNECT)
+
+    private fun hasAllPermissions(): Boolean = neededPermissions.all { granted(it) }
 
     private fun requestPermission(result: MethodChannel.Result) {
-        if (hasPermission()) { result.success(true); return }
+        if (hasAllPermissions()) { result.success(true); return }
         pendingPermission = result
-        ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.BLUETOOTH_CONNECT), 4711)
+        ActivityCompat.requestPermissions(this, neededPermissions, 4711)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -119,6 +143,60 @@ class MainActivity : FlutterActivity() {
         if (!hasPermission()) { result.error("permission", "Bluetooth permission not granted", null); return }
         if (!a.isEnabled) { result.error("off", "Bluetooth is turned off", null); return }
         result.success(a.bondedDevices.map { mapOf("name" to (it.name ?: ""), "address" to it.address) })
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun startDiscovery(events: EventChannel.EventSink?) {
+        val a = adapter
+        if (events == null) return
+        if (a == null) { events.error("unsupported", "This device has no Bluetooth", null); return }
+        if (!hasAllPermissions()) { events.error("permission", "Bluetooth permission not granted", null); return }
+        if (!a.isEnabled) { events.error("off", "Bluetooth is turned off", null); return }
+        stopDiscovery()
+        discoverySink = events
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                when (intent.action) {
+                    BluetoothDevice.ACTION_FOUND -> {
+                        val d: BluetoothDevice? = if (Build.VERSION.SDK_INT >= 33)
+                            intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+                        else @Suppress("DEPRECATION") intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+                        if (d == null) return
+                        // Classic or dual-mode only; BLE adapters have their own search.
+                        if (d.type == BluetoothDevice.DEVICE_TYPE_LE) return
+                        val rssi = intent.getShortExtra(BluetoothDevice.EXTRA_RSSI, Short.MIN_VALUE)
+                        discoverySink?.success(mapOf(
+                            "address" to d.address,
+                            "name" to (d.name ?: ""),
+                            "paired" to (d.bondState == BluetoothDevice.BOND_BONDED),
+                            "rssi" to (if (rssi == Short.MIN_VALUE) null else rssi.toInt()),
+                        ))
+                    }
+                    BluetoothAdapter.ACTION_DISCOVERY_FINISHED -> {
+                        discoverySink?.endOfStream()
+                        stopDiscovery()
+                    }
+                }
+            }
+        }
+        discoveryReceiver = receiver
+        val filter = IntentFilter().apply {
+            addAction(BluetoothDevice.ACTION_FOUND)
+            addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED)
+        }
+        ContextCompat.registerReceiver(this, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        if (!a.startDiscovery()) {
+            events.error("discovery", "Could not start the Bluetooth search", null)
+            stopDiscovery()
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun stopDiscovery() {
+        discoveryReceiver?.let { try { unregisterReceiver(it) } catch (_: Exception) {} }
+        discoveryReceiver = null
+        discoverySink = null
+        try { if (hasAllPermissions()) adapter?.cancelDiscovery() } catch (_: SecurityException) {}
     }
 
     @SuppressLint("MissingPermission")
@@ -141,17 +219,27 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    /** Secure SPP first, then insecure SPP, then raw channel 1 (some clones). */
+    /**
+     * Paired: secure SPP, insecure SPP, raw channel 1 (some clones).
+     * Not paired: insecure first, so no pairing is needed; secure (which may
+     * show Android's pairing prompt) only as the last resort.
+     */
     @SuppressLint("MissingPermission")
     private fun openSocket(device: BluetoothDevice): BluetoothSocket {
-        val attempts: List<() -> BluetoothSocket> = listOf(
-            { device.createRfcommSocketToServiceRecord(spp) },
-            { device.createInsecureRfcommSocketToServiceRecord(spp) },
-            {
-                device.javaClass.getMethod("createRfcommSocket", Int::class.javaPrimitiveType)
-                    .invoke(device, 1) as BluetoothSocket
-            },
-        )
+        val secure: () -> BluetoothSocket = { device.createRfcommSocketToServiceRecord(spp) }
+        val insecure: () -> BluetoothSocket = { device.createInsecureRfcommSocketToServiceRecord(spp) }
+        val insecureCh1: () -> BluetoothSocket = {
+            device.javaClass.getMethod("createInsecureRfcommSocket", Int::class.javaPrimitiveType)
+                .invoke(device, 1) as BluetoothSocket
+        }
+        val secureCh1: () -> BluetoothSocket = {
+            device.javaClass.getMethod("createRfcommSocket", Int::class.javaPrimitiveType)
+                .invoke(device, 1) as BluetoothSocket
+        }
+        val attempts = if (device.bondState == BluetoothDevice.BOND_BONDED)
+            listOf(secure, insecure, secureCh1)
+        else
+            listOf(insecure, insecureCh1, secure)
         var last: Exception? = null
         for (make in attempts) {
             var s: BluetoothSocket? = null
@@ -209,6 +297,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        stopDiscovery()
         closeSocket()
         io.shutdownNow()
         super.onDestroy()

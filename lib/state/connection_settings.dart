@@ -5,7 +5,7 @@ enum TransportKind {
   demo('Demo (simulated car)'),
   wifi('Wi-Fi / TCP'),
   ble('Bluetooth LE'),
-  btClassic('Bluetooth (classic, paired)'),
+  btClassic('Bluetooth (classic)'),
   usb('USB cable (OTG)'),
   serial('USB / Serial / Bluetooth (paired port)');
 

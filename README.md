@@ -63,7 +63,7 @@ Everything in detail: **[User guide](docs/USER_GUIDE.md)**.
 
 Every push builds all of these with GitHub Actions: open the **Actions** tab, pick the latest **Build** run and download them under **Artifacts**. To build them yourself, see **[Development](docs/DEVELOPMENT.md)**.
 
-Linux builds need GTK 3 and glibc 2.34 or newer (Ubuntu 22.04+, Debian 12+, Fedora 35+, current Arch). For USB or paired-Bluetooth adapters on Linux, join the serial group and log in again: `sudo usermod -aG uucp $USER` on Arch, `dialout` on Debian, Ubuntu and Fedora.
+Linux builds need GTK 3 and glibc 2.34 or newer (Ubuntu 22.04+, Debian 12+, Fedora 35+, current Arch). Bluetooth Classic adapters connect directly from the app on Linux and Android, without pairing. For USB adapters (or `rfcomm` ports) on Linux, join the serial group and log in again: `sudo usermod -aG uucp $USER` on Arch, `dialout` on Debian, Ubuntu and Fedora.
 
 ## Quick start
 

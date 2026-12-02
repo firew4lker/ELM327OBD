@@ -5,6 +5,7 @@ import 'package:obd_core/obd_core.dart';
 
 import '../platform/android_transports.dart';
 import '../platform/ble_transport.dart';
+import '../platform/classic_bluetooth.dart';
 import '../platform/serial_transport.dart';
 import 'connection_settings.dart';
 
@@ -42,9 +43,9 @@ class ConnectionController extends ChangeNotifier {
                 (throw TransportException('Scan for and choose a Bluetooth LE adapter first')),
             name: settings.bleDeviceName,
           ),
-        TransportKind.btClassic => BtClassicTransport(
+        TransportKind.btClassic => ClassicBluetooth.transport(
             address: settings.btAddress ??
-                (throw TransportException('Choose a paired Bluetooth adapter first')),
+                (throw TransportException('Choose a Bluetooth adapter first')),
             name: settings.btName,
           ),
         TransportKind.usb => UsbOtgTransport(baudRate: settings.baudRate),

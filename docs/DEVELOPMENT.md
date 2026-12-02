@@ -44,7 +44,7 @@ Build, test and package ELM327 OBD, plus the design notes per milestone. The des
 
 **M5, Bluetooth and Android**
 - Bluetooth LE adapters on Android, Windows, macOS and Linux (`universal_ble`, BSD-3). Scan dialog lists likely OBD adapters first; the serial (UART) service is found automatically (FFF0, FFE0, 18F0, Nordic UART, Vgate, or any notify+write service). Tested: scanning on Linux. Not yet tested with a real BLE adapter.
-- Android: Bluetooth Classic (paired, SPP) through a small Kotlin channel in `MainActivity.kt`, with secure → insecure → channel-1 fallbacks; USB OTG adapters via `usb_serial`; Bluetooth permissions; Wi-Fi adapters bind to the Wi-Fi network so Android doesn't route traffic over mobile data. Tested on the Android 17 emulator: demo mode, all pages, dashboard full screen (double-tap, Back to leave) and a Wi-Fi connection to the fake adapter on the PC (10.0.2.2:35000). Tested on a Xiaomi 2508CRN2BE (Android 16): demo mode, the Nearby devices permission prompts, the paired-device list (Classic) and BLE scanning. Not yet tested: connecting to a real Bluetooth, BLE or USB adapter.
+- Android: Bluetooth Classic (SPP) through a small Kotlin channel in `MainActivity.kt`: in-app search (discovery broadcasts) and connect without pairing (insecure RFCOMM first for unpaired devices, secure first for paired ones, channel-1 fallbacks); USB OTG adapters via `usb_serial`; Bluetooth permissions; Wi-Fi adapters bind to the Wi-Fi network so Android doesn't route traffic over mobile data. Tested on the Android 17 emulator: demo mode, all pages, dashboard full screen (double-tap, Back to leave) and a Wi-Fi connection to the fake adapter on the PC (10.0.2.2:35000). Tested on a Xiaomi 2508CRN2BE (Android 16): demo mode, the Nearby devices permission prompts, the paired-device list (Classic) and BLE scanning. Not yet tested: connecting to a real Bluetooth, BLE or USB adapter.
 - Android 7.0 or newer is required (Flutter's minimum).
 - `third_party/flutter_libserialport`: the desktop serial plugin with its broken Android build removed (it uses `jcenter()`), wired in with `dependency_overrides`.
 - Auto-reconnect (all transports): when a working link drops, retries after 2, 3, 5, 8 and 13 s and resumes live data. Can be turned off on the Connection page.
@@ -144,6 +144,7 @@ ELM_DEMO=1 ELM_START_PAGE=live ELM_LIVE=1 build/linux/x64/debug/bundle/elm327obd
 - `ELM_MAXIMIZE=n`: show dashboard chart n (1-12) full screen.
 - `ELM_THEME=light|dark|system`: theme for this session (not saved).
 - `ELM_BLE_SCAN=1`: scan for Bluetooth LE devices for 8 s, print them and exit (no window).
+- `ELM_BT_CLASSIC_SCAN=1`: list paired and nearby Bluetooth Classic devices and exit; with `ELM_BT_CONNECT=AA:BB:…` also try to connect (Linux).
 - `ELM_DATA_DIR=dir`: keep recordings and reports in `dir` instead of Documents.
 - `ELM_REPLAY=file.csv`: replay this recording at start-up.
 - `ELM_LAYOUT=name`: select this dashboard layout.
@@ -169,13 +170,11 @@ Options: `--port N`, `--clone` (v2.1 identity, rejects `ATAT2`/`AT@1`), `--ignit
 
 ## Bluetooth Classic on Linux
 
-Pair the adapter (PIN usually 1234 or 0000), then bind it to a serial port:
+The app searches through BlueZ over D-Bus (`bluez` package) and connects with a kernel RFCOMM socket opened through libc FFI (`lib/platform/linux_rfcomm.dart`): no `rfcomm bind`, no root, no pairing. It tries channel 1, then 2 and 3 if refused. Blocking `connect()` and `read()` run in their own isolates.
 
-```bash
-sudo rfcomm bind 0 AA:BB:CC:DD:EE:FF 1
-```
+Check it without a window: `ELM_BT_CLASSIC_SCAN=1` lists paired and nearby devices; add `ELM_BT_CONNECT=AA:BB:CC:DD:EE:FF` to also try connecting.
 
-It then shows up as `/dev/rfcomm0` in the Serial port list.
+The serial-port route still works: `sudo rfcomm bind 0 AA:BB:CC:DD:EE:FF 1`, then `/dev/rfcomm0` in the Serial port list.
 
 ## Windows builds
 

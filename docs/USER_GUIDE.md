@@ -35,7 +35,7 @@ Plug the adapter into the car's OBD-II port (a 16-pin socket under the dashboard
 | **Demo (simulated car)** | none | A built-in car with two control units, trouble codes and live data. For trying the app. |
 | **Wi-Fi / TCP** | Wi-Fi adapters | Join the adapter's Wi-Fi network first. Most use **192.168.0.10**, port **35000**. |
 | **Bluetooth LE** | BLE adapters (Vgate iCar Pro BLE, OBDLink CX, Veepeak BLE…) | No pairing. Press **Scan** and pick the adapter; likely OBD adapters are listed first. |
-| **Bluetooth (classic, paired)** | Android only: adapters that pair with a PIN | Pair it in Android Settings → Bluetooth (PIN usually 1234 or 0000), then **Choose** it here. |
+| **Bluetooth (classic)** | Android and Linux: the common Bluetooth adapters (ELM327 v1.5/v2.1 clones, OBDLink LX…) | No pairing needed. Press **Choose**: the dialog lists paired devices and searches for nearby ones (likely OBD adapters first). Pick the adapter, or type its address. If the adapter insists on a PIN, the system asks for it (usually 1234 or 0000). |
 | **USB cable (OTG)** | Android only: USB adapters | Plug it in with an OTG cable; Android asks for permission on the first connect. |
 | **USB / Serial / Bluetooth (paired port)** | Desktop: USB adapters, and paired Bluetooth adapters | Pick the port (Windows `COM3`, macOS `/dev/cu.…`, Linux `/dev/ttyUSB0` or `/dev/rfcomm0`) and the baud rate (usually 38400). |
 
@@ -45,7 +45,9 @@ Plug the adapter into the car's OBD-II port (a 16-pin socket under the dashboard
 
 Press **Connect**. The app identifies the adapter, finds the car's protocol and jumps to **Status**. The chip at the top right always shows the connection state, protocol and battery voltage. *Adapter only* means the adapter answered but the car didn't, usually because the ignition is off.
 
-**Linux:** paired Bluetooth Classic adapters need a serial port first: `sudo rfcomm bind 0 AA:BB:CC:DD:EE:FF 1` (your adapter's address), then choose `/dev/rfcomm0`. USB and rfcomm ports need your user in the `uucp` group (Arch) or `dialout` group (Debian, Ubuntu, Fedora).
+**Linux:** Bluetooth Classic adapters connect directly with **Bluetooth (classic)**. The old way still works too: `sudo rfcomm bind 0 AA:BB:CC:DD:EE:FF 1`, then choose `/dev/rfcomm0` under Serial. USB and rfcomm ports need your user in the `uucp` group (Arch) or `dialout` group (Debian, Ubuntu, Fedora).
+
+**Windows and macOS:** pair the Bluetooth Classic adapter in the system settings; it then appears as a serial port (`COM…` or `/dev/cu.…`).
 
 ---
 

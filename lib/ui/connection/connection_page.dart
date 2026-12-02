@@ -6,6 +6,8 @@ import 'package:obd_core/obd_core.dart';
 
 import '../../platform/android_transports.dart';
 import '../../platform/ble_transport.dart';
+import '../../platform/classic_bluetooth.dart';
+import '../../platform/linux_rfcomm.dart' show isBdAddr;
 import '../../platform/serial_transport.dart';
 import '../../state/connection_controller.dart';
 import '../../state/connection_settings.dart';
@@ -96,7 +98,7 @@ class _ConnectionPageState extends State<ConnectionPage> {
     final kinds = TransportKind.values
         .where((k) => k != TransportKind.serial || SerialTransport.isSupported)
         .where((k) => k != TransportKind.ble || BleTransport.isSupported)
-        .where((k) => k != TransportKind.btClassic || BtClassicTransport.isSupported)
+        .where((k) => k != TransportKind.btClassic || ClassicBluetooth.isSupported)
         .where((k) => k != TransportKind.usb || UsbOtgTransport.isSupported)
         .toList();
     return Card(
@@ -249,13 +251,13 @@ class _ConnectionPageState extends State<ConnectionPage> {
             children: [
               Expanded(
                 child: InputDecorator(
-                  decoration: const InputDecoration(labelText: 'Paired adapter'),
+                  decoration: const InputDecoration(labelText: 'Adapter'),
                   child: Text(chosen, overflow: TextOverflow.ellipsis),
                 ),
               ),
               const SizedBox(width: 8),
               OutlinedButton.icon(
-                onPressed: locked ? null : _pickPaired,
+                onPressed: locked ? null : _pickClassic,
                 icon: const Icon(Icons.bluetooth),
                 label: const Text('Choose'),
               ),
@@ -263,8 +265,8 @@ class _ConnectionPageState extends State<ConnectionPage> {
           ),
           const SizedBox(height: 4),
           Text(
-            'Pair the adapter first in Android Settings → Bluetooth (PIN is usually 1234 or 0000), '
-            'then choose it here.',
+            'Choose a paired adapter, or search for nearby ones: pairing first is not needed. '
+            'If the adapter asks for a PIN (usually 1234 or 0000), your system will prompt for it.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ];
@@ -343,40 +345,8 @@ class _ConnectionPageState extends State<ConnectionPage> {
     }
   }
 
-  Future<void> _pickPaired() async {
-    List<PairedDevice> devices;
-    try {
-      devices = await BtClassicTransport.bonded();
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e is TransportException ? e.message : e.toString())),
-      );
-      return;
-    }
-    if (!mounted) return;
-    final picked = await showDialog<PairedDevice>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: const Text('Paired Bluetooth devices'),
-        children: [
-          if (devices.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text('No paired devices. Pair the adapter in Android Settings first.'),
-            ),
-          for (final d in devices)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(context, d),
-              child: ListTile(
-                leading: Icon(looksLikeObd(d.name) ? Icons.directions_car : Icons.bluetooth),
-                title: Text(d.name.isEmpty ? 'Unnamed' : d.name),
-                subtitle: Text(d.address),
-              ),
-            ),
-        ],
-      ),
-    );
+  Future<void> _pickClassic() async {
+    final picked = await showDialog<ClassicDevice>(context: context, builder: (_) => const _ClassicPickerDialog());
     if (picked == null) return;
     setState(() {
       s.btAddress = picked.address;
@@ -384,8 +354,6 @@ class _ConnectionPageState extends State<ConnectionPage> {
     });
     await s.save();
   }
-
-  static bool looksLikeObd(String name) => BleFoundDevice('', name, null).likelyObd;
 
   Future<void> _scanBle() async {
     final picked = await showDialog<BleFoundDevice>(context: context, builder: (_) => const _BleScanDialog());
@@ -590,4 +558,135 @@ class ErrorText extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 8),
         child: Text(message, style: TextStyle(color: Theme.of(context).colorScheme.error)),
       );
+}
+
+/// Bluetooth Classic adapters: paired ones, a live search of nearby ones,
+/// and manual entry of an address.
+class _ClassicPickerDialog extends StatefulWidget {
+  const _ClassicPickerDialog();
+
+  @override
+  State<_ClassicPickerDialog> createState() => _ClassicPickerDialogState();
+}
+
+class _ClassicPickerDialogState extends State<_ClassicPickerDialog> {
+  List<ClassicDevice> _paired = const [];
+  List<ClassicDevice> _found = const [];
+  String? _pairedError;
+  String? _searchError;
+  bool _searching = false;
+  StreamSubscription<List<ClassicDevice>>? _sub;
+  final _manual = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPaired();
+    _search();
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    _manual.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadPaired() async {
+    try {
+      final p = await ClassicBluetooth.paired();
+      if (mounted) setState(() => _paired = p);
+    } catch (e) {
+      if (mounted) setState(() => _pairedError = e is TransportException ? e.message : '$e');
+    }
+  }
+
+  void _search() {
+    _sub?.cancel();
+    setState(() {
+      _searching = true;
+      _searchError = null;
+    });
+    _sub = ClassicBluetooth.discover().listen(
+      (d) => setState(() => _found = d.where((x) => !x.paired).toList()),
+      onError: (Object e) => setState(() {
+        _searchError = e is TransportException ? e.message : '$e';
+        _searching = false;
+      }),
+      onDone: () => setState(() => _searching = false),
+    );
+  }
+
+  Widget _tile(ClassicDevice d) => ListTile(
+        dense: true,
+        leading: Icon(d.likelyObd ? Icons.directions_car : Icons.bluetooth),
+        title: Text(d.name.isEmpty ? 'Unnamed device' : d.name),
+        subtitle: Text([
+          d.address,
+          if (d.rssi != null) '${d.rssi} dBm',
+          if (d.likelyObd) 'looks like an OBD adapter',
+        ].join(' · ')),
+        onTap: () => Navigator.pop(context, d),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final outline = theme.colorScheme.outline;
+    Widget header(String t, {Widget? trailing}) => Padding(
+          padding: const EdgeInsets.fromLTRB(4, 12, 0, 4),
+          child: Row(children: [
+            Expanded(child: Text(t, style: theme.textTheme.labelLarge?.copyWith(color: outline))),
+            if (trailing != null) trailing,
+          ]),
+        );
+    final manualOk = isBdAddr(_manual.text);
+    return AlertDialog(
+      title: const Text('Bluetooth adapters'),
+      content: SizedBox(
+        width: 480,
+        height: 460,
+        child: ListView(
+          children: [
+            header('Paired'),
+            if (_pairedError != null) Text(_pairedError!, style: TextStyle(color: theme.colorScheme.error)),
+            if (_pairedError == null && _paired.isEmpty) Text('None', style: TextStyle(color: outline)),
+            for (final d in _paired) _tile(d),
+            header(
+              'Nearby (not paired)',
+              trailing: _searching
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  : TextButton(onPressed: _search, child: const Text('Search again')),
+            ),
+            if (_searchError != null) Text(_searchError!, style: TextStyle(color: theme.colorScheme.error)),
+            if (_searchError == null && _found.isEmpty)
+              Text(_searching ? 'Searching… plug in the adapter and turn the ignition on.' : 'Nothing found.',
+                  style: TextStyle(color: outline)),
+            for (final d in _found) _tile(d),
+            header('Address'),
+            Row(children: [
+              Expanded(
+                child: TextField(
+                  controller: _manual,
+                  decoration: const InputDecoration(hintText: '00:1D:A5:68:98:8B', isDense: true),
+                  onChanged: (_) => setState(() {}),
+                ),
+              ),
+              const SizedBox(width: 8),
+              FilledButton.tonal(
+                onPressed: manualOk
+                    ? () => Navigator.pop(
+                          context,
+                          ClassicDevice(address: _manual.text.trim().toUpperCase(), name: '', paired: false),
+                        )
+                    : null,
+                child: const Text('Use'),
+              ),
+            ]),
+          ],
+        ),
+      ),
+      actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel'))],
+    );
+  }
 }
