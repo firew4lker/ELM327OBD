@@ -115,6 +115,8 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
       - run: flutter pub get
+      - name: Build tools for libserialport
+        run: brew install automake libtool
       - run: flutter build macos --release
       - name: Zip the .app (unsigned)
         run: |
