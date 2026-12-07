@@ -6,6 +6,7 @@ import '../../state/units.dart';
 import '../../state/recordings_controller.dart';
 import '../logs/recording_widgets.dart';
 import '../common/page_frame.dart';
+import '../common/stats_chip.dart';
 import 'sparkline.dart';
 
 /// Live values of the watched PIDs with sparklines and polling statistics.
@@ -65,7 +66,7 @@ class LivePage extends StatelessWidget {
                   icon: const Icon(Icons.delete_sweep_outlined),
                 ),
                 if (live.polling || stats.requestsPerSecond > 0)
-                  _StatsChip(stats: stats),
+                  PollStatsChip(stats: stats, detailed: true),
               ],
             ),
             if (live.lastError != null) ...[
@@ -126,20 +127,6 @@ class LivePage extends StatelessWidget {
           selected: live.watched.keys.toSet(), supported: live.supported),
     );
     if (result != null) live.setWatched(result);
-  }
-}
-
-class _StatsChip extends StatelessWidget {
-  const _StatsChip({required this.stats});
-  final PollerStats stats;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = '${stats.requestsPerSecond.toStringAsFixed(1)} req/s · '
-        '${stats.samplesPerSecond.toStringAsFixed(0)} values/s · '
-        'RTT ${stats.averageRoundTrip.inMilliseconds} ms'
-        '${stats.timeouts > 0 ? ' · ${stats.timeouts} timeouts' : ''}';
-    return Chip(avatar: const Icon(Icons.speed, size: 18), label: Text(text));
   }
 }
 

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../state/dashboard_controller.dart';
 import '../../state/dashboard_model.dart';
 import '../../state/recordings_controller.dart';
+import '../common/stats_chip.dart';
 import '../logs/recording_widgets.dart';
 import 'chart_card.dart';
 import 'chart_config_dialog.dart';
@@ -414,12 +415,7 @@ class _Toolbar extends StatelessWidget {
             ),
           ),
           if (live.polling)
-            Chip(
-              avatar: const Icon(Icons.speed, size: 18),
-              label:
-                  Text('${stats.requestsPerSecond.toStringAsFixed(1)} req/s · '
-                      '${stats.samplesPerSecond.toStringAsFixed(0)} values/s'),
-            ),
+            PollStatsChip(stats: stats),
           if (dash.paused)
             Text('View frozen: drag a chart to scroll back, Space to resume',
                 style: TextStyle(color: scheme.outline)),
