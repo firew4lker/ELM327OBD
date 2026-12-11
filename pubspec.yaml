@@ -1,6 +1,6 @@
 name: elm327obd
 description: ELM327 OBD-II diagnostic tool with live multi-PID charts.
-version: 0.9.1+10
+version: 0.10.0+11
 publish_to: none
 
 environment:
