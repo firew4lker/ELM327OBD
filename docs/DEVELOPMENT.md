@@ -83,7 +83,7 @@ chmod +x elm327obd-0.8.0-linux-x64.run && ./elm327obd-0.8.0-linux-x64.run
 
 **Android:** install the APK for your phone (`arm64-v8a` for almost all phones from the last ~8 years). Android 7.0 or newer.
 
-**Windows / macOS:** must be built on those systems. `.github/workflows/build.yml` does it on GitHub Actions: push the project to GitHub (or run the workflow by hand) and download `elm327obd-<version>-windows-x64.zip` (portable: unzip anywhere, run `elm327obd.exe`) and `elm327obd-<version>-macos.zip` (unsigned `.app`: right-click → Open the first time) from the run's Artifacts. The same workflow runs all tests and also builds the Linux and Android packages. By hand: `flutter build windows --release` / `flutter build macos --release`.
+**Windows / macOS:** must be built on those systems. `.github/workflows/build.yml` does it on GitHub Actions: push the project to GitHub (or run the workflow by hand) and download `elm327obd-<version>-windows-x64.zip` (portable: unzip anywhere, run `elm327obd.exe`) and `elm327obd-<version>-macos.zip` (unsigned `.app`: right-click → Open the first time) from the run's Artifacts. The same workflow runs all tests and also builds the Linux packages (tarball, `.run` and AppImage, on Ubuntu 22.04 with appimagetool downloaded during the run) and the Android APKs. The Arch package is built locally only (`tool/package.sh linux arch`). By hand: `flutter build windows --release` / `flutter build macos --release`.
 
 ## Build release packages
 
