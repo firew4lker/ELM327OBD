@@ -156,8 +156,10 @@ Up to **12 charts** in a grid (1×1 up to 4×3), each with up to **6 values**.
 
 - **Line chart or Gauge** ([section 8](#8-dashboard-gauges)).
 - **PIDs:** up to 6, each with a priority and optional **Warn <** / **Warn >** limits. A crossed limit draws a dashed line, a red border and a warning icon.
-- **Scale:** *Shared axis* for values with the same unit, or *Normalized 0–100 %* to compare values with different units (rpm and °C): each uses the full height, and the legend and cursor still show real values. The editor switches to normalized when you mix units.
-- **Time window** and an optional fixed Y range.
+- **Scale:** *Real units* or *Normalized 0–100 %*.
+  - *Real units:* each value goes on the **Left** or **Right** axis (the dropdown next to it), so two units fit in one chart, such as rpm on the left and km/h on the right. Each axis is *Automatic* or has a fixed **Min** and **Max**. When a chart has two axes, an **L** or **R** in the legend shows which axis each value reads against. Adding a value with a new unit puts it on the right axis by itself.
+  - *Normalized:* for three or more units: each value uses the full height, and the legend and cursor still show real values. The editor switches to it when a third unit is added.
+- **Time window:** how many seconds or minutes the chart shows.
 
 **Layouts:** the layout chip switches between saved layouts: *Default* (12 charts), *Gauges*, *Fuel trims* and *Warm-up*. The **•••** menu creates, duplicates, renames and deletes layouts; *Add built-in layouts* brings back the presets. The grid chip sets the size. Everything is saved automatically.
 

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:ui' show Size;
 
 import 'package:elm327obd/state/dashboard_model.dart';
 import 'package:elm327obd/ui/dashboard/chart_painter.dart';
@@ -62,5 +63,30 @@ void main() {
     expect(s.isAlarm(110), isTrue);
     expect(s.isAlarm(-5), isTrue);
     expect(s.isAlarm(90), isFalse);
+  });
+
+  test('left and right axes: JSON, ranges, mixed-unit check', () {
+    final c = ChartConfig(y2Min: 0, y2Max: 200);
+    c.series
+      ..add(SeriesConfig(pid: 0x0C, colorSlot: 0))
+      ..add(SeriesConfig(pid: 0x0D, colorSlot: 1, axis: AxisSide.right));
+    expect(c.hasRightAxis, isTrue);
+    expect(c.unitsDiffer, isFalse); // rpm left, km/h right
+    final back = ChartConfig.fromJson(jsonDecode(jsonEncode(c.toJson())) as Map<String, Object?>);
+    expect(back.series.map((s) => s.axis), [AxisSide.left, AxisSide.right]);
+    expect((back.y2Min, back.y2Max), (0.0, 200.0));
+    // Old layouts have no axis field: everything on the left.
+    expect(SeriesConfig.fromJson({'pid': 0x0C}).axis, AxisSide.left);
+    back.series.last.axis = AxisSide.left;
+    expect(back.hasRightAxis, isFalse);
+    expect(back.unitsDiffer, isTrue);
+    expect(ChartConfig(scale: ChartScale.normalized, series: [SeriesConfig(pid: 0x0D, colorSlot: 0, axis: AxisSide.right)]).hasRightAxis, isFalse);
+  });
+
+  test('plot leaves room for right-axis labels', () {
+    const size = Size(400, 200);
+    expect(plotRect(size).right, 392);
+    expect(plotRect(size, rightAxis: true).right, 354);
+    expect(timeAtX(354, size, 100, 60, rightAxis: true), 100);
   });
 }

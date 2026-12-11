@@ -131,6 +131,7 @@ class ChartCard extends StatelessWidget {
                 compact: compactLegend && !maximized,
                 showName: config.series.length > 1 || maximized,
                 unsupported: supported.isNotEmpty && !supported.contains(config.series[i].pid),
+                axis: config.hasRightAxis ? config.series[i].axis : null,
                 onTap: () => dash.toggleSeries(slot, i),
               ),
           ],
@@ -195,9 +196,13 @@ class _LegendItem extends StatelessWidget {
     this.compact = false,
     this.showName = true,
     this.unsupported = false,
+    this.axis,
   });
 
   final SeriesConfig series;
+
+  /// Which axis the value reads against; null when the chart has one axis.
+  final AxisSide? axis;
   final double? value;
   final VoidCallback onTap;
 
@@ -220,7 +225,9 @@ class _LegendItem extends StatelessWidget {
       fontFeatures: const [FontFeature.tabularFigures()],
     );
     return Tooltip(
-      message: '${def.name} (01${def.hex}). Click to ${dim ? 'show' : 'hide'}.',
+      message: '${def.name} (01${def.hex})'
+          '${axis == null ? '' : axis == AxisSide.left ? ', left axis' : ', right axis'}'
+          '. Click to ${dim ? 'show' : 'hide'}.',
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(4),
@@ -239,6 +246,9 @@ class _LegendItem extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 5),
+              if (axis != null)
+                Text('${axis == AxisSide.left ? 'L' : 'R'} ',
+                    style: style?.copyWith(color: theme.colorScheme.outline, fontWeight: FontWeight.w700)),
               if (showName)
                 Text('${compact ? series.shortName : def.name}  ',
                     style: style?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
@@ -268,7 +278,7 @@ class _Plot extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return LayoutBuilder(builder: (context, c) {
       final size = Size(c.maxWidth, c.maxHeight);
-      void setCursorAt(Offset p) => dash.setCursor(timeAtX(p.dx, size, end, config.window), slot);
+      void setCursorAt(Offset p) => dash.setCursor(timeAtX(p.dx, size, end, config.window, rightAxis: config.hasRightAxis), slot);
       return Listener(
         onPointerSignal: (e) {
           if (e is PointerScrollEvent) dash.zoom(slot, e.scrollDelta.dy > 0 ? 1.25 : 0.8);
@@ -280,7 +290,7 @@ class _Plot extends StatelessWidget {
             behavior: HitTestBehavior.opaque,
             onDoubleTap: () => dash.toggleMaximized(slot),
             onHorizontalDragUpdate: (d) {
-              final w = plotRect(size).width;
+              final w = plotRect(size, rightAxis: config.hasRightAxis).width;
               if (w > 0) dash.pan(-d.delta.dx / w * config.window);
             },
             onLongPressStart: (d) => setCursorAt(d.localPosition),

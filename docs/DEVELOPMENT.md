@@ -34,7 +34,7 @@ Build, test and package ELM327 OBD, plus the design notes per milestone. The des
 - App: **Live** page with value tiles, min/avg/max over 60 s, per-PID rate, sparklines, priority per PID, PID picker (shows only supported PIDs), request statistics.
 
 **M4, dashboard**
-- Up to 12 charts in a grid (1×1 to 4×3), each with up to 6 PIDs. Shared axis, or normalized 0-100 % for mixed units (real values in legend and cursor).
+- Up to 12 charts in a grid (1×1 to 4×3), each with up to 6 PIDs. Real units on a left and an optional right axis (each automatic or fixed min/max), or normalized 0-100 % for mixed units (real values in legend and cursor).
 - **Double-click a chart for full screen; double-click or Esc to go back.** Keys 1-9 open chart n full screen; Space freezes the view (data keeps recording) and dragging a chart then scrolls back in time; the mouse wheel zooms the time window.
 - Crosshair cursor synced across charts (toggle), legend with values at the cursor, click a legend entry to hide a PID, warning thresholds (dashed line, red border, icon), drag charts by their handle to rearrange.
 - Layouts: Default (4×3, matching the mockup), Fuel trims, Warm-up; new/duplicate/rename/delete; saved automatically.

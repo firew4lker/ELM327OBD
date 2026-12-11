@@ -33,6 +33,8 @@ class _ChartConfigDialogState extends State<_ChartConfigDialog> {
   late final _title = TextEditingController(text: c.title);
   late final _yMin = TextEditingController(text: c.yMin?.toString() ?? '');
   late final _yMax = TextEditingController(text: c.yMax?.toString() ?? '');
+  late final _y2Min = TextEditingController(text: c.y2Min?.toString() ?? '');
+  late final _y2Max = TextEditingController(text: c.y2Max?.toString() ?? '');
 
   // Gauge range: stored metric, edited in display units; empty = default.
   late final _gMin = TextEditingController(
@@ -83,6 +85,7 @@ class _ChartConfigDialogState extends State<_ChartConfigDialog> {
   }
 
   late bool _autoY = c.yMin == null && c.yMax == null;
+  late bool _autoY2 = c.y2Min == null && c.y2Max == null;
 
   static const _windows = <double>[10, 30, 60, 120, 300, 600, 1800];
 
@@ -91,6 +94,8 @@ class _ChartConfigDialogState extends State<_ChartConfigDialog> {
     _title.dispose();
     _yMin.dispose();
     _yMax.dispose();
+    _y2Min.dispose();
+    _y2Max.dispose();
     _gMin.dispose();
     _gMax.dispose();
     super.dispose();
@@ -106,16 +111,24 @@ class _ChartConfigDialogState extends State<_ChartConfigDialog> {
     if (pid == null) return;
     setState(() {
       final def = pidDefOf(pid)!;
+      // A new unit goes on the right axis if that is free (or has the same
+      // unit); a third unit needs the normalized scale.
+      Set<String> unitsOn(AxisSide a) => c.seriesOn(a).map((s) => s.def.unit).toSet();
+      final left = unitsOn(AxisSide.left), right = unitsOn(AxisSide.right);
+      var axis = AxisSide.left;
+      if (left.isNotEmpty && !left.contains(def.unit)) {
+        axis = right.isEmpty || right.contains(def.unit) ? AxisSide.right : AxisSide.left;
+      }
       c.series.add(SeriesConfig(
         pid: pid,
         colorSlot: c.nextColorSlot(),
+        axis: axis,
         priority:
             def.group == PidGroup.temperature || def.group == PidGroup.distance
                 ? PollPriority.low
                 : PollPriority.normal,
       ));
-      // Mixed units on one axis are unreadable; switch to normalized.
-      if (c.unitsDiffer) c.scale = ChartScale.normalized;
+      if (c.scale == ChartScale.shared && c.unitsDiffer) c.scale = ChartScale.normalized;
     });
   }
 
@@ -129,14 +142,25 @@ class _ChartConfigDialogState extends State<_ChartConfigDialog> {
     c.gaugeMin = metric(_gMin);
     c.gaugeMax = metric(_gMax);
     c.title = _title.text.trim();
+    double? num(TextEditingController t) => double.tryParse(t.text.replaceAll(',', '.'));
     if (_autoY || c.scale == ChartScale.normalized) {
       c.yMin = null;
       c.yMax = null;
     } else {
-      c.yMin = double.tryParse(_yMin.text.replaceAll(',', '.'));
-      c.yMax = double.tryParse(_yMax.text.replaceAll(',', '.'));
+      c.yMin = num(_yMin);
+      c.yMax = num(_yMax);
       if (c.yMin != null && c.yMax != null && c.yMin! >= c.yMax!) {
         c.yMax = null;
+      }
+    }
+    if (_autoY2 || !c.hasRightAxis) {
+      c.y2Min = null;
+      c.y2Max = null;
+    } else {
+      c.y2Min = num(_y2Min);
+      c.y2Max = num(_y2Max);
+      if (c.y2Min != null && c.y2Max != null && c.y2Min! >= c.y2Max!) {
+        c.y2Max = null;
       }
     }
     Navigator.pop(context, c);
@@ -200,6 +224,8 @@ class _ChartConfigDialogState extends State<_ChartConfigDialog> {
                   series: s,
                   supported: widget.supported.isEmpty ||
                       widget.supported.contains(s.pid),
+                  showAxis: c.kind == ChartKind.line &&
+                      c.scale == ChartScale.shared,
                   onChanged: () => setState(() {}),
                   onRemove: () => setState(() => c.series.remove(s)),
                 ),
@@ -222,8 +248,8 @@ class _ChartConfigDialogState extends State<_ChartConfigDialog> {
                   c.scale == ChartScale.normalized
                       ? 'Each PID uses the full height for its own range in view. The legend and cursor show real values.'
                       : c.unitsDiffer
-                          ? 'These PIDs have different units, so one axis will flatten some of them. Normalized is recommended.'
-                          : 'One axis in ${c.series.isEmpty ? 'the PIDs\' unit' : units.unitOf(c.series.first.def).isEmpty ? 'counts' : units.unitOf(c.series.first.def)}.',
+                          ? 'Values with different units share an axis, which flattens some of them. Put them on separate axes (Left / Right) or use Normalized.'
+                          : 'Choose Left or Right for each value; each axis has its own range.',
                   style: TextStyle(
                     color: c.scale == ChartScale.shared && c.unitsDiffer
                         ? StatusColors.of(context).warningText
@@ -232,21 +258,13 @@ class _ChartConfigDialogState extends State<_ChartConfigDialog> {
                 ),
                 if (c.scale == ChartScale.shared) ...[
                   const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Switch(
-                          value: _autoY,
-                          onChanged: (v) => setState(() => _autoY = v)),
-                      const SizedBox(width: 8),
-                      const Text('Automatic Y range'),
-                      if (!_autoY) ...[
-                        const SizedBox(width: 16),
-                        Expanded(child: _numberField(_yMin, 'Min')),
-                        const SizedBox(width: 8),
-                        Expanded(child: _numberField(_yMax, 'Max')),
-                      ],
-                    ],
-                  ),
+                  if (c.series.isEmpty ||
+                      c.seriesOn(AxisSide.left).isNotEmpty)
+                    _rangeRow(AxisSide.left, _autoY,
+                        (v) => setState(() => _autoY = v), _yMin, _yMax),
+                  if (c.hasRightAxis)
+                    _rangeRow(AxisSide.right, _autoY2,
+                        (v) => setState(() => _autoY2 = v), _y2Min, _y2Max),
                 ],
                 const SizedBox(height: 16),
                 Row(
@@ -288,6 +306,34 @@ class _ChartConfigDialogState extends State<_ChartConfigDialog> {
     );
   }
 
+  /// "Left axis (°C)": automatic, or a fixed min and max.
+  Widget _rangeRow(AxisSide side, bool auto, ValueChanged<bool> onAuto,
+      TextEditingController min, TextEditingController max) {
+    final unitSet = c.seriesOn(side).map((s) => units.unitOf(s.def)).toSet();
+    final unit = unitSet.length == 1 && unitSet.first.isNotEmpty
+        ? ' (${unitSet.first})'
+        : '';
+    final name = side == AxisSide.left ? 'Left axis' : 'Right axis';
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        children: [
+          SizedBox(width: 150, child: Text('$name$unit')),
+          Switch(value: auto, onChanged: onAuto),
+          const SizedBox(width: 8),
+          Text(auto ? 'Automatic' : 'Fixed'),
+          if (!auto) ...[
+            const SizedBox(width: 16),
+            Expanded(child: _numberField(min, 'Min')),
+            const SizedBox(width: 8),
+            Expanded(child: _numberField(max, 'Max')),
+          ] else
+            const Spacer(),
+        ],
+      ),
+    );
+  }
+
   Widget _numberField(TextEditingController controller, String label) =>
       TextField(
         controller: controller,
@@ -307,10 +353,14 @@ class _SeriesRow extends StatefulWidget {
     required this.supported,
     required this.onChanged,
     required this.onRemove,
+    this.showAxis = false,
   });
 
   final SeriesConfig series;
   final bool supported;
+
+  /// Offer the Left / Right axis choice (real-units line charts).
+  final bool showAxis;
   final VoidCallback onChanged;
   final VoidCallback onRemove;
 
@@ -375,6 +425,24 @@ class _SeriesRowState extends State<_SeriesRow> {
               ],
             ),
           ),
+          if (widget.showAxis) ...[
+            const SizedBox(width: 8),
+            Tooltip(
+              message: 'Y axis for this value',
+              child: DropdownButton<AxisSide>(
+                value: s.axis,
+                isDense: true,
+                items: const [
+                  DropdownMenuItem(value: AxisSide.left, child: Text('Left')),
+                  DropdownMenuItem(value: AxisSide.right, child: Text('Right')),
+                ],
+                onChanged: (a) {
+                  s.axis = a!;
+                  widget.onChanged();
+                },
+              ),
+            ),
+          ],
           const SizedBox(width: 8),
           DropdownButton<PollPriority>(
             value: s.priority,

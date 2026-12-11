@@ -48,8 +48,8 @@ const shortPidNames = {
 const criticalColor = Color(0xFFD03B3B);
 
 enum ChartScale {
-  /// One Y axis in real units. For PIDs with the same unit.
-  shared('Shared axis'),
+  /// Real units: a left axis, plus a right axis for values set to it.
+  shared('Real units'),
 
   /// Each PID scaled to its own min..max in view (0-100 %); the legend and
   /// cursor show real values. For mixing units such as rpm and °C.
@@ -59,6 +59,9 @@ enum ChartScale {
   final String label;
 }
 
+/// Which Y axis a value is drawn against (real-units charts).
+enum AxisSide { left, right }
+
 class SeriesConfig {
   SeriesConfig({
     required this.pid,
@@ -67,6 +70,7 @@ class SeriesConfig {
     this.warnAbove,
     this.warnBelow,
     this.visible = true,
+    this.axis = AxisSide.left,
   });
 
   int pid;
@@ -78,6 +82,7 @@ class SeriesConfig {
   double? warnAbove;
   double? warnBelow;
   bool visible;
+  AxisSide axis;
 
   PidDef get def =>
       pidDefOf(pid) ?? PidDef(pid, 'Deleted calculated value', '', 0, PidGroup.calculated, calculated: true);
@@ -97,6 +102,7 @@ class SeriesConfig {
         if (warnAbove != null) 'warnAbove': warnAbove,
         if (warnBelow != null) 'warnBelow': warnBelow,
         if (!visible) 'visible': false,
+        if (axis == AxisSide.right) 'axis': 'right',
       };
 
   static SeriesConfig fromJson(Map<String, Object?> j) => SeriesConfig(
@@ -106,6 +112,7 @@ class SeriesConfig {
         warnAbove: (j['warnAbove'] as num?)?.toDouble(),
         warnBelow: (j['warnBelow'] as num?)?.toDouble(),
         visible: (j['visible'] as bool?) ?? true,
+        axis: j['axis'] == 'right' ? AxisSide.right : AxisSide.left,
       );
 }
 
@@ -131,6 +138,8 @@ class ChartConfig {
     this.window = 60,
     this.yMin,
     this.yMax,
+    this.y2Min,
+    this.y2Max,
   })  : id = id ?? _newId(),
         series = series ?? [];
 
@@ -147,9 +156,23 @@ class ChartConfig {
   /// Visible time span in seconds.
   double window;
 
-  /// Fixed Y range for the shared scale; null = automatic.
+  /// Fixed range of the left axis, in display units; null = automatic.
   double? yMin;
   double? yMax;
+
+  /// Fixed range of the right axis, in display units; null = automatic.
+  double? y2Min;
+  double? y2Max;
+
+  /// Series drawn against [side] (real-units scale).
+  Iterable<SeriesConfig> seriesOn(AxisSide side) => series.where((s) => s.axis == side);
+
+  bool get hasRightAxis => scale == ChartScale.shared && series.any((s) => s.axis == AxisSide.right);
+
+  /// Different units on one axis: some lines get flattened.
+  bool get unitsDiffer => scale == ChartScale.normalized
+      ? series.map((s) => s.def.unit).toSet().length > 1
+      : AxisSide.values.any((a) => seriesOn(a).map((s) => s.def.unit).toSet().length > 1);
 
   static int _counter = 0;
   static String _newId() => '${DateTime.now().microsecondsSinceEpoch}-${_counter++}';
@@ -160,7 +183,6 @@ class ChartConfig {
     return series.map((s) => s.def.name).join(', ');
   }
 
-  bool get unitsDiffer => series.map((s) => s.def.unit).toSet().length > 1;
 
   /// Lowest color slot not used by another series in this chart.
   int nextColorSlot() {
@@ -187,6 +209,8 @@ class ChartConfig {
         'window': window,
         if (yMin != null) 'yMin': yMin,
         if (yMax != null) 'yMax': yMax,
+        if (y2Min != null) 'y2Min': y2Min,
+        if (y2Max != null) 'y2Max': y2Max,
       };
 
   static ChartConfig fromJson(Map<String, Object?> j) => ChartConfig(
@@ -203,6 +227,8 @@ class ChartConfig {
         window: (j['window'] as num?)?.toDouble() ?? 60,
         yMin: (j['yMin'] as num?)?.toDouble(),
         yMax: (j['yMax'] as num?)?.toDouble(),
+        y2Min: (j['y2Min'] as num?)?.toDouble(),
+        y2Max: (j['y2Max'] as num?)?.toDouble(),
       );
 }
 
@@ -271,10 +297,14 @@ class DashboardLayout {
 // ---- Presets -----------------------------------------------------------------
 
 ChartConfig _chart(String title, List<(int, PollPriority)> pids,
-    {ChartScale scale = ChartScale.shared, double window = 60, double? warnAbove}) {
+    {ChartScale scale = ChartScale.shared, double window = 60, double? warnAbove, Set<int> right = const {}}) {
   final c = ChartConfig(title: title, scale: scale, window: window);
   for (final (pid, prio) in pids) {
-    c.series.add(SeriesConfig(pid: pid, colorSlot: c.nextColorSlot(), priority: prio));
+    c.series.add(SeriesConfig(
+        pid: pid,
+        colorSlot: c.nextColorSlot(),
+        priority: prio,
+        axis: right.contains(pid) ? AxisSide.right : AxisSide.left));
   }
   if (warnAbove != null) c.series.first.warnAbove = warnAbove;
   return c;
@@ -301,7 +331,7 @@ List<DashboardLayout> presetLayouts() => [
         _chart('Manifold and barometric pressure', [(0x0B, _n), (0x33, _l)]),
         _chart('Timing advance', [(0x0E, _n)]),
         _chart('Voltage', [(0x42, _l)], window: 300),
-        _chart('RPM and speed', [(0x0C, _h), (0x0D, _h)], scale: ChartScale.normalized),
+        _chart('RPM and speed', [(0x0C, _h), (0x0D, _h)], right: {0x0D}),
         _chart('O2 sensors', [(0x14, _n), (0x15, _n)]),
         null,
       ]),

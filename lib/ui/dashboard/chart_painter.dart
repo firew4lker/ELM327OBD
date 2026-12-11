@@ -49,12 +49,14 @@ String formatTick(double v, double step) {
   return s == '-0' ? '0' : s;
 }
 
-/// Plot area inside the chart canvas (room for axis labels).
-Rect plotRect(Size size) => Rect.fromLTRB(46, 6, size.width - 8, size.height - 20);
+/// Plot area inside the chart canvas (room for axis labels; [rightAxis]
+/// leaves room for labels on the right too).
+Rect plotRect(Size size, {bool rightAxis = false}) =>
+    Rect.fromLTRB(46, 6, size.width - (rightAxis ? 46 : 8), size.height - 20);
 
 /// Converts an x position on the canvas to a store time.
-double timeAtX(double x, Size size, double end, double window) {
-  final r = plotRect(size);
+double timeAtX(double x, Size size, double end, double window, {bool rightAxis = false}) {
+  final r = plotRect(size, rightAxis: rightAxis);
   return end - window + ((x - r.left) / r.width).clamp(0.0, 1.0) * window;
 }
 
@@ -91,7 +93,8 @@ class ChartPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final plot = plotRect(size);
+    final rightAxis = config.hasRightAxis;
+    final plot = plotRect(size, rightAxis: rightAxis);
     if (plot.width < 20 || plot.height < 20) return;
     final window = config.window;
     final start = end - window;
@@ -116,38 +119,50 @@ class ChartPainter extends CustomPainter {
     }
 
     final normalized = config.scale == ChartScale.normalized;
-    late double yLo, yHi;
-    late List<double> ticks;
-    late double tickStep;
-    if (normalized) {
-      yLo = 0;
-      yHi = 100;
-      ticks = const [0, 25, 50, 75, 100];
-      tickStep = 25;
-    } else {
-      var lo = config.yMin ?? double.infinity;
-      var hi = config.yMax ?? double.negativeInfinity;
-      if (config.yMin == null || config.yMax == null) {
-        for (final r in ranges.values) {
-          if (config.yMin == null) lo = math.min(lo, r.$1);
-          if (config.yMax == null) hi = math.max(hi, r.$2);
-        }
+    final tickTarget = math.max(2, math.min(8, (plot.height / 70).floor()));
+
+    // One axis per side in use; each has its own (auto or fixed) range.
+    _Axis axisFor(AxisSide side, double? fixedLo, double? fixedHi) {
+      var lo = fixedLo ?? double.infinity;
+      var hi = fixedHi ?? double.negativeInfinity;
+      for (final s in config.seriesOn(side)) {
+        final r = ranges[s.pid];
+        if (r == null || !s.visible) continue;
+        if (fixedLo == null) lo = math.min(lo, r.$1);
+        if (fixedHi == null) hi = math.max(hi, r.$2);
       }
       if (!lo.isFinite || !hi.isFinite) {
-        lo = 0;
-        hi = 1;
+        // No data yet: show the fixed end (if any) and something sensible.
+        lo = lo.isFinite ? lo : (hi.isFinite ? hi - 1 : 0);
+        hi = hi.isFinite ? hi : lo + 1;
       }
-      final n = niceTicks(lo, hi, target: math.max(2, math.min(8, (plot.height / 70).floor())));
-      yLo = config.yMin ?? n.lo;
-      yHi = config.yMax ?? n.hi;
-      ticks = n.ticks.where((t) => t >= yLo - 1e-9 && t <= yHi + 1e-9).toList();
-      tickStep = n.step;
+      if (hi <= lo) hi = lo + 1;
+      final n = niceTicks(lo, hi, target: tickTarget);
+      final aLo = fixedLo ?? n.lo, aHi = math.max(fixedHi ?? n.hi, (fixedLo ?? n.lo) + 1e-9);
+      return _Axis(aLo, aHi, n.ticks.where((t) => t >= aLo - 1e-9 && t <= aHi + 1e-9).toList(), n.step);
     }
 
+    final _Axis left;
+    _Axis? right;
+    if (normalized) {
+      left = _Axis(0, 100, const [0, 25, 50, 75, 100], 25);
+    } else {
+      final leftUsed = config.seriesOn(AxisSide.left).isNotEmpty || !rightAxis;
+      right = rightAxis ? axisFor(AxisSide.right, config.y2Min, config.y2Max) : null;
+      left = leftUsed ? axisFor(AxisSide.left, config.yMin, config.yMax) : right!;
+      // All values on the right: no left labels, the right axis drives the grid.
+      if (!leftUsed) right = null;
+    }
+    final leftLabels = normalized || config.seriesOn(AxisSide.left).isNotEmpty || !rightAxis;
+
     double x(double t) => plot.left + (t - start) / window * plot.width;
-    double yAxis(double v) => plot.bottom - (v - yLo) / (yHi - yLo) * plot.height;
+    double yOn(_Axis a, double v) => plot.bottom - (v - a.lo) / (a.hi - a.lo) * plot.height;
+    double yAxis(double v) => yOn(left, v);
     double Function(double) yFor(SeriesConfig s) {
-      if (!normalized) return yAxis;
+      if (!normalized) {
+        final r = right;
+        return s.axis == AxisSide.right && r != null ? (v) => yOn(r, v) : yAxis;
+      }
       final r = ranges[s.pid];
       if (r == null) return (_) => plot.center.dy;
       final span = r.$2 - r.$1;
@@ -161,12 +176,25 @@ class ChartPainter extends CustomPainter {
       ..strokeWidth = 1;
     final labelStyle = TextStyle(color: textColor, fontSize: 10.5, fontFeatures: const [FontFeature.tabularFigures()]);
 
-    // Horizontal grid and Y labels.
-    for (final t in ticks) {
+    // Horizontal grid (from the main axis) and Y labels on each side.
+    for (final t in left.ticks) {
       final y = yAxis(t);
       canvas.drawLine(Offset(plot.left, y), Offset(plot.right, y), gridPaint);
-      _text(canvas, normalized ? '${t.round()}%' : formatTick(t, tickStep), labelStyle,
-          Offset(plot.left - 6, y), align: Alignment.centerRight);
+      final label = normalized ? '${t.round()}%' : formatTick(t, left.step);
+      if (leftLabels) {
+        _text(canvas, label, labelStyle, Offset(plot.left - 6, y), align: Alignment.centerRight);
+      } else {
+        _text(canvas, label, labelStyle, Offset(plot.right + 6, y), align: Alignment.centerLeft);
+      }
+    }
+    final r = right;
+    if (r != null) {
+      // Right axis: its own ticks, a short mark at the edge instead of grid lines.
+      for (final t in r.ticks) {
+        final y = yOn(r, t);
+        canvas.drawLine(Offset(plot.right, y), Offset(plot.right + 3, y), gridPaint);
+        _text(canvas, formatTick(t, r.step), labelStyle, Offset(plot.right + 6, y), align: Alignment.centerLeft);
+      }
     }
 
     // Time grid and labels, relative to the right edge.
@@ -298,7 +326,7 @@ class ChartPainter extends CustomPainter {
       Alignment.topCenter => -tp.width / 2,
       _ => 0.0,
     };
-    final dy = align == Alignment.centerRight ? -tp.height / 2 : 0.0;
+    final dy = align == Alignment.centerRight || align == Alignment.centerLeft ? -tp.height / 2 : 0.0;
     tp.paint(canvas, at + Offset(dx, dy));
   }
 
@@ -312,4 +340,11 @@ class ChartPainter extends CustomPainter {
       old.textColor != textColor ||
       old.brightness != brightness ||
       old.unitSystem != unitSystem;
+}
+
+class _Axis {
+  const _Axis(this.lo, this.hi, this.ticks, this.step);
+  final double lo, hi;
+  final List<double> ticks;
+  final double step;
 }
