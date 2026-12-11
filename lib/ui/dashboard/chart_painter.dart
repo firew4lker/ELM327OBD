@@ -176,25 +176,48 @@ class ChartPainter extends CustomPainter {
       ..strokeWidth = 1;
     final labelStyle = TextStyle(color: textColor, fontSize: 10.5, fontFeatures: const [FontFeature.tabularFigures()]);
 
+    // An axis that serves one value takes that value's color (labels and
+    // axis line); an axis shared by several values stays neutral.
+    Color? axisColor(AxisSide side) {
+      if (normalized) return null;
+      final on = config.seriesOn(side).where((s) => s.visible).toList();
+      return on.length == 1 ? on.first.colorFor(brightness) : null;
+    }
+
+    void axisLine(double x, Color? color) {
+      if (color == null) return;
+      canvas.drawLine(Offset(x, plot.top), Offset(x, plot.bottom), Paint()
+        ..color = color
+        ..strokeWidth = 2);
+    }
+
     // Horizontal grid (from the main axis) and Y labels on each side.
+    final mainSide = leftLabels ? AxisSide.left : AxisSide.right;
+    final mainColor = axisColor(mainSide);
+    final mainStyle = mainColor == null ? labelStyle : labelStyle.copyWith(color: mainColor);
     for (final t in left.ticks) {
       final y = yAxis(t);
       canvas.drawLine(Offset(plot.left, y), Offset(plot.right, y), gridPaint);
       final label = normalized ? '${t.round()}%' : formatTick(t, left.step);
       if (leftLabels) {
-        _text(canvas, label, labelStyle, Offset(plot.left - 6, y), align: Alignment.centerRight);
+        _text(canvas, label, mainStyle, Offset(plot.left - 6, y), align: Alignment.centerRight);
       } else {
-        _text(canvas, label, labelStyle, Offset(plot.right + 6, y), align: Alignment.centerLeft);
+        _text(canvas, label, mainStyle, Offset(plot.right + 6, y), align: Alignment.centerLeft);
       }
     }
+    axisLine(leftLabels ? plot.left : plot.right, mainColor);
     final r = right;
     if (r != null) {
       // Right axis: its own ticks, a short mark at the edge instead of grid lines.
+      final rc = axisColor(AxisSide.right);
+      final rStyle = rc == null ? labelStyle : labelStyle.copyWith(color: rc);
+      final tickPaint = rc == null ? gridPaint : (Paint()..color = rc..strokeWidth = 1);
       for (final t in r.ticks) {
         final y = yOn(r, t);
-        canvas.drawLine(Offset(plot.right, y), Offset(plot.right + 3, y), gridPaint);
-        _text(canvas, formatTick(t, r.step), labelStyle, Offset(plot.right + 6, y), align: Alignment.centerLeft);
+        canvas.drawLine(Offset(plot.right, y), Offset(plot.right + 3, y), tickPaint);
+        _text(canvas, formatTick(t, r.step), rStyle, Offset(plot.right + 6, y), align: Alignment.centerLeft);
       }
+      axisLine(plot.right, rc);
     }
 
     // Time grid and labels, relative to the right edge.
