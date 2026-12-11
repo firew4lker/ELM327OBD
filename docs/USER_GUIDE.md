@@ -18,7 +18,8 @@ How to connect an adapter, read and clear trouble codes, and use the live-data d
 12. [Terminal](#12-terminal)
 13. [Settings and keyboard shortcuts](#13-settings-and-keyboard-shortcuts)
 14. [Phones](#14-phones)
-15. [Troubleshooting](#15-troubleshooting)
+15. [Where your data is stored](#15-where-your-data-is-stored)
+16. [Troubleshooting](#16-troubleshooting)
 
 > **Safety:** don't operate the app while driving. Let a passenger use it, or record the drive and look at it afterwards.
 
@@ -260,7 +261,42 @@ Android 7.0 or newer. On Android 12+ the app asks for **Nearby devices** permiss
 
 ---
 
-## 15. Troubleshooting
+## 15. Where your data is stored
+
+The app saves its settings as soon as you change them, and loads them again at start-up. Installing a newer version keeps them.
+
+**Saved settings:**
+- Connection (type, address or port, adapter, protocol, auto-reconnect)
+- Dashboard layouts with all their charts, and which layout is open
+- Values watched on **Live**
+- Theme, units and your calculated values
+
+**Settings file:**
+
+| System | File |
+|---|---|
+| Linux | `~/.local/share/com.example.elm327obd/shared_preferences.json` (or `$XDG_DATA_HOME/com.example.elm327obd/` if that is set) |
+| Windows | `%APPDATA%\ELM327 OBD contributors\ELM327 OBD\shared_preferences.json` (usually `C:\Users\<you>\AppData\Roaming\…`; paste the folder part into the Explorer address bar) |
+| macOS | `~/Library/Containers/com.example.elm327obd/Data/Library/Preferences/com.example.elm327obd.plist` |
+| Android | Inside the app's private storage (not reachable without root) |
+
+**Recordings and reports:**
+
+| System | Folder |
+|---|---|
+| Linux, Windows | `Documents/ELM327 OBD/` (`recordings` and `reports`) |
+| macOS | `~/Library/Containers/com.example.elm327obd/Data/Documents/ELM327 OBD/` (the app is sandboxed) |
+| Android | `Android/data/com.example.elm327obd/files/`, reachable over USB |
+
+**Back up or move your settings (Linux, Windows):** close the app and copy `shared_preferences.json`. To restore it, or to take it to another computer, put the file back in the same place on that computer while the app is closed.
+
+**Start fresh:** close the app and delete the settings file (on Android: system Settings → Apps → ELM327 OBD → Storage → Clear data). Recordings and reports are kept unless you delete their folder too.
+
+On Android, uninstalling the app removes its settings, recordings and reports. Copy recordings off the phone first if you want to keep them.
+
+---
+
+## 16. Troubleshooting
 
 | Problem | Try |
 |---|---|

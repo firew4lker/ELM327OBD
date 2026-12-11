@@ -95,7 +95,7 @@ tool/package.sh appimage   # AppImage (needs appimagetool)
 tool/make_icons.sh         # after editing assets/icon/app_icon.svg
 ```
 
-The Android release build is signed with the debug key, which is fine for installing directly but not for Google Play. For Play, create an upload key and set `signingConfig` in `android/app/build.gradle.kts`, and change `applicationId` from `com.example.elm327obd`.
+The Android release build is signed with the debug key, which is fine for installing directly but not for Google Play. For Play, create an upload key and set `signingConfig` in `android/app/build.gradle.kts`, and change `applicationId` from `com.example.elm327obd`. The ID is also part of the settings paths (Linux `~/.local/share/com.example.elm327obd/`, the macOS container, Android app storage; see the user guide, section 15), so changing it starts users with empty settings unless the old ones are migrated. The Windows path comes from `CompanyName`/`ProductName` in `windows/runner/Runner.rc`.
 
 ## First-time setup
 
